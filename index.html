@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eagle Buildings — Window Sticker Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Source+Sans+3:wght@400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --brand:   #502020;
+    --grey:    #888888;
+    --light:   #f5f5f5;
+    --border:  #ddd;
+    --text:    #222;
+    --muted:   #666;
+    --yellow:  #F5E642;
+    --radius:  6px;
+  }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--light);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  .hdr {
+    background: var(--brand);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 4px solid var(--grey);
+  }
+  .hdr-logo {
+    font-family: 'Oswald', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+  .hdr-sub {
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    font-family: 'Source Sans 3', sans-serif;
+  }
+
+  /* ── LAYOUT ── */
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px 40px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ── CARD ── */
+  .card {
+    background: #fff;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .card-head {
+    background: var(--brand);
+    color: #fff;
+    font-family: 'Oswald', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 8px 14px;
+  }
+  .card-body { padding: 14px; }
+
+  /* ── FORM FIELDS ── */
+  .field { margin-bottom: 10px; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--brand);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: 'Source Sans 3', sans-serif;
+    color: var(--text);
+    background: #fff;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    border-color: var(--brand);
+  }
+  .field textarea { resize: vertical; min-height: 80px; }
+
+  .field-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .field-row .field { flex: 1; margin-bottom: 0; }
+  .calc-btn {
+    padding: 7px 12px;
+    background: var(--brand);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    height: 32px;
+  }
+  .calc-btn:hover { background: #6b2d2d; }
+
+  /* ── CHECKBOX ── */
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0 4px;
+    cursor: pointer;
+  }
+  .check-row input[type=checkbox] {
+    width: 16px; height: 16px;
+    accent-color: var(--brand);
+    cursor: pointer;
+  }
+  .check-row span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--brand);
+    cursor: pointer;
+  }
+
+  /* ── PHOTO UPLOAD ── */
+  .photo-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .photo-zone:hover { border-color: var(--brand); background: #faf5f5; }
+  .photo-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .photo-zone-icon { font-size: 28px; margin-bottom: 6px; }
+  .photo-zone-text { font-size: 12px; color: var(--muted); }
+  .photo-zone-name { font-size: 12px; color: var(--brand); font-weight: 600; margin-top: 4px; }
+  #photo-preview {
+    width: 100%;
+    max-height: 140px;
+    object-fit: cover;
+    border-radius: var(--radius);
+    margin-top: 10px;
+    display: none;
+  }
+
+  /* ── GENERATE BUTTON ── */
+  .gen-wrap {
+    margin-top: 24px;
+    text-align: center;
+  }
+  .gen-btn {
+    background: var(--grey);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    padding: 14px 36px;
+    font-family: 'Oswald', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    width: 100%;
+    max-width: 400px;
+  }
+  .gen-btn:hover { background: #666; transform: translateY(-1px); }
+  .gen-btn:active { transform: translateY(0); }
+  .gen-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .status {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 20px;
+    text-align: center;
+  }
+  .status.ok  { color: #2a7a2a; font-weight: 600; }
+  .status.err { color: #b00; font-weight: 600; }
+
+  /* ── PREVIEW PANEL ── */
+  .preview-card {
+    margin-top: 24px;
+    background: #fff;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: none;
+  }
+  .preview-card .card-head { display: flex; justify-content: space-between; align-items: center; }
+  .preview-inner { padding: 16px; overflow-x: auto; }
+
+  /* ── STICKER PREVIEW ── */
+  .sticker {
+    width: 100%;
+    max-width: 792px;
+    aspect-ratio: 792 / 612;
+    background: #fff;
+    border: 1px solid #ccc;
+    position: relative;
+    font-family: Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* hidden QR canvas */
+  #qr-canvas-holder { position: absolute; left: -9999px; top: 0; }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div>
+    <div class="hdr-logo">EAGLE BUILDINGS LLC</div>
+    <div class="hdr-sub">Window Sticker Generator</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="grid">
+
+    <!-- LEFT COLUMN -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Shed Info -->
+      <div class="card">
+        <div class="card-head">SHED INFORMATION</div>
+        <div class="card-body">
+          <div class="field">
+            <label>Size (e.g. 12x16)</label>
+            <input id="f-size" type="text" placeholder="12x16">
+          </div>
+          <div class="field">
+            <label>Style</label>
+            <select id="f-style">
+              <option>Barn</option><option>Cape Cod</option><option>Cabin</option>
+              <option>Lofted Corner Porch</option><option>Cottage Shed</option>
+              <option>Deluxe Utility</option><option>Greenhouse</option>
+              <option>Lofted Garage</option><option>Portable Garage</option>
+              <option>Garden Shed</option><option>Lofted Cabin</option>
+              <option>Lofted Garden Shed</option><option>Lofted Barn</option>
+              <option>Utility</option><option>Deluxe Cabin</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Stock / Serial #</label>
+            <input id="f-serial" type="text" placeholder="EB-2025-0001">
+          </div>
+        </div>
+      </div>
+
+      <!-- Features -->
+      <div class="card">
+        <div class="card-head">FEATURES <span style="font-weight:400;font-size:11px;opacity:0.7">(first line = heading)</span></div>
+        <div class="card-body">
+          <div class="field">
+            <textarea id="f-features" rows="9">Features
+Eagle Buildings Quality Includes-
+16" OC Floor Joists with 4x6 Pressure Treated Skids
+Pressure Treated Floor Sheeting with 50yr Warranty
+LP Siding with 5/50yr Warranty
+40yr Metal Roofing Warranty
+7yr Craftsmanship Warranty
+Free Delivery Within 50mi.</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Photo -->
+      <div class="card">
+        <div class="card-head">SHED PHOTO</div>
+        <div class="card-body">
+          <div class="photo-zone" id="photo-zone">
+            <input type="file" id="f-photo" accept="image/*" onchange="handlePhoto(this)">
+            <div class="photo-zone-icon">📷</div>
+            <div class="photo-zone-text">Click to select a shed photo</div>
+            <div class="photo-zone-name" id="photo-name"></div>
+            <img id="photo-preview" alt="Shed photo preview">
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /left -->
+
+    <!-- RIGHT COLUMN -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Pricing -->
+      <div class="card">
+        <div class="card-head">PRICING</div>
+        <div class="card-body">
+          <div class="field">
+            <label>Cash Price</label>
+            <input id="f-cash" type="text" placeholder="$8,935" oninput="autoCalcRTO()">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>60-Month RTO (auto)</label>
+              <input id="f-rto" type="text" placeholder="$330.93/mo">
+            </div>
+            <button class="calc-btn" onclick="autoCalcRTO()">Calc</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contacts -->
+      <div class="card">
+        <div class="card-head">CONTACTS <span style="font-weight:400;font-size:11px;opacity:0.7">(one per line)</span></div>
+        <div class="card-body">
+          <div class="field">
+            <textarea id="f-contacts" rows="3">Mike  (269) 362-5003
+Garry (269) 362-5001</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Links & Tagline -->
+      <div class="card">
+        <div class="card-head">LINKS & TAGLINE</div>
+        <div class="card-body">
+          <div class="field">
+            <label>Product Page URL</label>
+            <input id="f-url" type="url" value="https://eaglebuildingsllc.com">
+          </div>
+          <div class="field">
+            <label>Bottom Tagline</label>
+            <input id="f-tagline" type="text" value="FREE DELIVERY &amp; SETUP UP TO 50 MILES">
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="f-qr" checked>
+            <span>Include QR code on sticker</span>
+          </label>
+        </div>
+      </div>
+
+    </div><!-- /right -->
+  </div><!-- /grid -->
+
+  <!-- Generate -->
+  <div class="gen-wrap">
+    <button class="gen-btn" id="gen-btn" onclick="generateSticker()">⬇ Generate Window Sticker PDF</button>
+    <div class="status" id="status"></div>
+  </div>
+
+</div><!-- /wrap -->
+
+<!-- Hidden QR holder -->
+<div id="qr-canvas-holder"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let photoDataURL = null;
+
+function handlePhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('photo-name').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    photoDataURL = e.target.result;
+    const prev = document.getElementById('photo-preview');
+    prev.src = photoDataURL;
+    prev.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function autoCalcRTO() {
+  const raw = document.getElementById('f-cash').value.replace(/[$,\s]/g,'');
+  const cash = parseFloat(raw);
+  if (!isNaN(cash) && cash > 0) {
+    const rto = (cash / 27).toFixed(2);
+    document.getElementById('f-rto').value = `$${parseFloat(rto).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}/mo`;
+  }
+}
+
+// ── QR Code generator ──────────────────────────────────────────────────────
+function makeQR(url) {
+  return new Promise(resolve => {
+    const holder = document.getElementById('qr-canvas-holder');
+    holder.innerHTML = '';
+    const div = document.createElement('div');
+    holder.appendChild(div);
+    new QRCode(div, {
+      text: url || 'https://eaglebuildingsllc.com',
+      width: 256, height: 256,
+      colorDark: '#000000', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+    setTimeout(() => {
+      const canvas = div.querySelector('canvas');
+      resolve(canvas ? canvas.toDataURL('image/png') : null);
+    }, 300);
+  });
+}
+
+// ── Crop image to square (center crop) ────────────────────────────────────
+function cropSquare(dataURL) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const sq = Math.min(img.width, img.height);
+      const sx = (img.width  - sq) / 2;
+      const sy = (img.height - sq) / 2;
+      const c  = document.createElement('canvas');
+      c.width = c.height = sq;
+      c.getContext('2d').drawImage(img, sx, sy, sq, sq, 0, 0, sq, sq);
+      resolve(c.toDataURL('image/jpeg', 0.9));
+    };
+    img.src = dataURL;
+  });
+}
+
+// ── Main PDF Generator ─────────────────────────────────────────────────────
+async function generateSticker() {
+  const size    = document.getElementById('f-size').value.trim();
+  if (!size) { setStatus('Please enter the shed size.', 'err'); return; }
+
+  const style    = document.getElementById('f-style').value;
+  const serial   = document.getElementById('f-serial').value.trim();
+  const features = document.getElementById('f-features').value.trim();
+  const cash     = document.getElementById('f-cash').value.trim();
+  const rto      = document.getElementById('f-rto').value.trim();
+  const contacts = document.getElementById('f-contacts').value.trim();
+  const url      = document.getElementById('f-url').value.trim();
+  const tagline  = document.getElementById('f-tagline').value.trim().toUpperCase();
+  const showQR   = document.getElementById('f-qr').checked;
+
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true;
+  setStatus('Generating PDF…', '');
+
+  try {
+    const { jsPDF } = window.jspdf;
+    // Landscape letter: 279.4 x 215.9 mm  →  use pts: 792 x 612
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
+    const W = 792, H = 612, PAD = 26;
+
+    // Colors
+    const BRAND = '#502020';
+    const GREY  = '#888888';
+    const BLACK = '#111111';
+    const LGRAY = '#F0F0F0';
+    const DGRAY = '#333333';
+    const MGRAY = '#666666';
+    const YELLOW= '#F5E642';
+
+    // Helper: set fill color
+    const setFill = hex => doc.setFillColor(hex);
+    const setTxt  = hex => doc.setTextColor(hex);
+    const setDraw = hex => doc.setDrawColor(hex);
+
+    const hline = (y, x0, x1, lw=1, col=BLACK) => {
+      doc.setLineWidth(lw); setDraw(col);
+      doc.line(x0, y, x1, y);
+    };
+
+    const fitFont = (text, size, maxW) => {
+      let fs = size;
+      doc.setFontSize(fs);
+      while (doc.getTextWidth(text) > maxW && fs > 5) { fs -= 0.5; doc.setFontSize(fs); }
+      return fs;
+    };
+
+    const wrapLines = (text, maxW) => {
+      const words = text.split(' ');
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (doc.getTextWidth(test) <= maxW) { line = test; }
+        else { if (line) lines.push(line); line = w; }
+      }
+      if (line) lines.push(line);
+      return lines;
+    };
+
+    // ── WHITE BACKGROUND ──────────────────────────────────────────────────
+    setFill('#FFFFFF'); doc.rect(0, 0, W, H, 'F');
+
+    // ── HEADER ────────────────────────────────────────────────────────────
+    const HDR_H = 70, HDR_BOT = H - HDR_H;
+    setFill(BRAND); doc.rect(0, HDR_BOT, W, HDR_H, 'F');
+    hline(HDR_BOT, PAD, W - PAD, 1.5, BLACK);
+
+    // Title in header
+    const title = `${size}  ${style}`;
+    doc.setFont('helvetica', 'bold');
+    let fs_t = fitFont(title, 30, W - 120);
+    doc.setFontSize(fs_t);
+    setTxt('#FFFFFF');
+    doc.text(title, W / 2, HDR_BOT + (HDR_H + fs_t * 0.35) / 2, { align: 'center' });
+
+    // ── BOTTOM ZONES ──────────────────────────────────────────────────────
+    const contactLines = contacts.split('\n').map(l => l.trim()).filter(Boolean);
+    const N = contactLines.length;
+    const longest = contactLines.reduce((a,b) => a.length > b.length ? a : b, '');
+
+    let fs_ph;
+    if (N === 1) {
+      fs_ph = Math.min(fitFont(contactLines[0], 42, W - PAD*2 - 40), 44);
+    } else {
+      const sw = (W - PAD*2) / N;
+      fs_ph = Math.min(fitFont(longest, 32, sw - 20), 34);
+    }
+
+    const BAND_H = fs_ph + 22;
+    const FTR_TOP = BAND_H;
+
+    // Tagline footer
+    doc.setFont('helvetica', 'bold');
+    let fs_tag = Math.min(fitFont(tagline, fs_ph * 0.9, W - PAD*2), fs_ph);
+    doc.setFontSize(fs_tag);
+    setTxt(BLACK);
+    doc.text(tagline, W / 2, FTR_TOP / 2 + fs_tag * 0.35, { align: 'center' });
+
+    // Thick rule
+    hline(FTR_TOP, 0, W, 4, BLACK);
+
+    // Phone band
+    const PHONE_BOT = FTR_TOP + 4, PHONE_TOP = PHONE_BOT + BAND_H;
+    hline(PHONE_TOP, PAD, W - PAD, 1.5, BLACK);
+
+    if (N === 1) {
+      doc.setFontSize(fs_ph); doc.setFont('helvetica','bold'); setTxt(BLACK);
+      doc.text(contactLines[0], W / 2, PHONE_BOT + (BAND_H + fs_ph * 0.35) / 2, { align: 'center' });
+    } else {
+      const sw = (W - PAD*2) / N;
+      contactLines.forEach((line, i) => {
+        const cx = PAD + sw * i + sw / 2;
+        doc.setFont('helvetica','bold'); doc.setFontSize(fs_ph); setTxt(BLACK);
+        doc.text(line, cx, PHONE_BOT + (BAND_H + fs_ph * 0.35) / 2, { align: 'center' });
+        if (i > 0) { hline(PHONE_TOP - 3, PAD + sw*i, PAD + sw*i, 0.5, '#CCCCCC'); }
+      });
+    }
+
+    // ── CONTENT ZONE ──────────────────────────────────────────────────────
+    const CT = HDR_BOT - 10, CB = PHONE_TOP + 10, CH = CT - CB;
+    const SPLIT = W/2 - 4;
+    const LEFT_W = SPLIT - PAD, LEFT_CX = PAD + LEFT_W/2;
+    const RIGHT_X = SPLIT + 8, RIGHT_W = W - RIGHT_X - PAD, RIGHT_CX = RIGHT_X + RIGHT_W/2;
+
+    // ── LEFT: Features + optional QR ─────────────────────────────────────
+    const TOP_INSET = 20, BOT_INSET = 16;
+    const featLines = features.split('\n');
+    const bodyLines = featLines.slice(1).map(l=>l.trim()).filter(Boolean);
+
+    let QR_SIZE = 0, QR_BOT_Y = 0, QR_TOP_Y = 0;
+    let feat_space;
+    if (showQR) {
+      QR_SIZE  = LEFT_W * 0.28;
+      QR_BOT_Y = CB + 12;
+      QR_TOP_Y = QR_BOT_Y + QR_SIZE + 14;
+      feat_space = (CT - TOP_INSET) - QR_TOP_Y;
+    } else {
+      feat_space = (CT - TOP_INSET) - (CB + BOT_INSET);
+    }
+
+    // Find best font size for features
+    let TARGET_FS = 10, TARGET_LG = 5;
+    outer: for (let fs = (showQR ? 28 : 32); fs >= 8; fs--) {
+      for (let lg = 3; lg <= 6; lg++) {
+        doc.setFontSize(fs); doc.setFont('helvetica','bold');
+        let total = 40; // heading
+        for (const ln of bodyLines) {
+          const wrapped = wrapLines(ln, LEFT_W - 14);
+          total += wrapped.length * (fs + lg) + 3;
+        }
+        if (total <= feat_space) { TARGET_FS = fs; TARGET_LG = lg; break outer; }
+      }
+    }
+
+    // Measure block height
+    doc.setFontSize(TARGET_FS); doc.setFont('helvetica','bold');
+    let block_h = 40;
+    for (const ln of bodyLines) {
+      const wrapped = wrapLines(ln, LEFT_W - 14);
+      block_h += wrapped.length * (TARGET_FS + TARGET_LG) + 3;
+    }
+
+    const anchor_y = showQR ? QR_TOP_Y : (CB + BOT_INSET);
+    let fy = anchor_y + (feat_space - block_h) / 2 + block_h;
+    const HEAD_SIZE = Math.round(TARGET_FS * 1.25);
+
+    // Heading
+    if (featLines.length) {
+      doc.setFont('helvetica','bold'); doc.setFontSize(HEAD_SIZE); setTxt(BLACK);
+      doc.text(featLines[0].trim(), LEFT_CX, fy, { align: 'center' });
+      fy -= HEAD_SIZE * 0.6 + TARGET_FS + TARGET_LG;
+    }
+
+    // Body lines
+    for (const ln of bodyLines) {
+      const wrapped = wrapLines(ln, LEFT_W - 14);
+      doc.setFont('helvetica','bold'); doc.setFontSize(TARGET_FS); setTxt(DGRAY);
+      for (const wl of wrapped) {
+        doc.text(wl, LEFT_CX, fy, { align: 'center' });
+        fy -= TARGET_FS + TARGET_LG;
+      }
+      fy -= 3;
+    }
+
+    // QR Code
+    if (showQR) {
+      const qrData = await makeQR(url || 'https://eaglebuildingsllc.com');
+      if (qrData) {
+        doc.addImage(qrData, 'PNG', LEFT_CX - QR_SIZE/2, QR_BOT_Y, QR_SIZE, QR_SIZE);
+      }
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); setTxt(MGRAY);
+      doc.text('Scan to view this shed online', LEFT_CX, QR_BOT_Y - 4, { align: 'center' });
+    }
+
+    // ── RIGHT: Photo, Stock, Price, RTO ──────────────────────────────────
+    // Pricing block sizing
+    const priceText = cash ? (cash.toLowerCase().includes('+tax') ? cash : cash + '+tax') : '';
+    let fs_p = 10, fs_r = 0, pill_h = 0;
+
+    if (priceText) {
+      doc.setFont('helvetica','bold');
+      fs_p = Math.min(fitFont(priceText, 120, RIGHT_W - 4), CH * 0.42 * 0.85);
+    }
+
+    const rtoLabel = rto ? `60 Month RTO - ${rto}${rto.toLowerCase().includes('+tax') ? '' : '+tax'}` : '';
+    if (rtoLabel) {
+      doc.setFont('helvetica','bold');
+      fs_r = Math.min(fitFont(rtoLabel, 30, RIGHT_W - 16), CH * 0.42 * 0.22);
+      pill_h = fs_r + 16;
+    }
+
+    const STOCK_H = 26, GAP = 6, GAP_S = 10;
+    const PRICE_ZONE_H = CH * 0.42;
+    const pricing_block_h = fs_p + GAP + pill_h;
+    const block_bottom = CB + (PRICE_ZONE_H - pricing_block_h - STOCK_H - GAP_S) / 2;
+
+    // RTO pill
+    if (rtoLabel) {
+      doc.setFont('helvetica','bold'); doc.setFontSize(fs_r);
+      const pw = doc.getTextWidth(rtoLabel) + 28;
+      const px = RIGHT_CX - pw/2, py = block_bottom;
+      setFill(YELLOW); doc.roundedRect(px, py, pw, pill_h, 6, 6, 'F');
+      setTxt(BLACK); doc.text(rtoLabel, RIGHT_CX, py + fs_r * 0.28 + 6, { align: 'center' });
+    }
+
+    // Cash price
+    if (priceText) {
+      doc.setFont('helvetica','bold'); doc.setFontSize(fs_p); setTxt(BLACK);
+      const price_y = block_bottom + pill_h + GAP;
+      doc.text(priceText, RIGHT_CX, price_y + fs_p * 0.75, { align: 'center' });
+    }
+
+    // Stock #
+    const price_top_y = block_bottom + pill_h + GAP + fs_p;
+    const stock_y = price_top_y + GAP_S + STOCK_H / 2;
+    if (serial) {
+      const stockLabel = `Stock #${serial}`;
+      doc.setFont('helvetica','bold');
+      const fs_s = fitFont(stockLabel, 13, RIGHT_W - 8);
+      doc.setFontSize(fs_s); setTxt(DGRAY);
+      doc.text(stockLabel, RIGHT_CX, stock_y + fs_s * 0.35, { align: 'center' });
+    }
+
+    // Photo
+    const photo_bot = stock_y + STOCK_H/2 + GAP_S;
+    const PHOTO_SIZE = Math.min(CT - photo_bot, RIGHT_W);
+    const photo_x = RIGHT_X + (RIGHT_W - PHOTO_SIZE) / 2;
+
+    if (photoDataURL) {
+      const sq = await cropSquare(photoDataURL);
+      doc.addImage(sq, 'JPEG', photo_x, photo_bot, PHOTO_SIZE, PHOTO_SIZE);
+      doc.setLineWidth(0.5); setDraw('#BBBBBB');
+      doc.rect(photo_x, photo_bot, PHOTO_SIZE, PHOTO_SIZE);
+    } else {
+      setFill(LGRAY); doc.rect(photo_x, photo_bot, PHOTO_SIZE, PHOTO_SIZE, 'F');
+      setDraw('#CCCCCC'); doc.setLineWidth(0.5);
+      doc.rect(photo_x, photo_bot, PHOTO_SIZE, PHOTO_SIZE);
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); setTxt(MGRAY);
+      doc.text('Shed photo', RIGHT_CX, photo_bot + PHOTO_SIZE/2, { align: 'center' });
+    }
+
+    // ── Save PDF ──────────────────────────────────────────────────────────
+    const filename = `EagleBuildings_${size.replace(/\s/g,'')}_${serial || 'sticker'}.pdf`;
+    doc.save(filename);
+    setStatus(`✅ Downloaded: ${filename}`, 'ok');
+
+  } catch(e) {
+    console.error(e);
+    setStatus(`❌ Error: ${e.message}`, 'err');
+  }
+
+  btn.disabled = false;
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status ' + (type || '');
+}
+</script>
+</body>
+</html>
